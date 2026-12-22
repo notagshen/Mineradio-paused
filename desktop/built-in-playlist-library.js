@@ -8,7 +8,7 @@ const MAX_PLAYLISTS = 100;
 const MAX_TRACKS_PER_PLAYLIST = 5000;
 const MAX_INDEX_BYTES = 32 * 1024 * 1024;
 const MAX_TRACK_BYTES = 48 * 1024;
-const ALLOWED_PROVIDERS = new Set(['netease', 'qq', 'kugou', 'qishui', 'local']);
+const ALLOWED_PROVIDERS = new Set(['netease', 'qq', 'kugou', 'qishui', 'bilibili', 'local']);
 
 const TRACK_FIELDS = [
   'provider', 'source', 'type', 'id', 'providerSongId', 'provider_song_id', 'trackId', 'track_id',
@@ -21,6 +21,7 @@ const TRACK_FIELDS = [
   'localKey', 'localFileId', 'localUrl', 'localPath', 'localMissing', 'hasLyric', 'lyricSource',
   'vipRequired', 'needVip', 'onlyVipPlayable', 'only_vip_playable',
   'privilege', 'Privilege', 'mediaPrivilege', 'media_privilege',
+  'bvid', 'cid', 'artistId', 'playCount',
 ];
 
 function cleanText(value, fallback = '', maxLength = 1000) {
@@ -35,6 +36,7 @@ function normalizeProvider(song) {
   if (source === 'qq') return 'qq';
   if (source === 'kugou' || song && (song.hash || song.fileHash || song.audioHash)) return 'kugou';
   if (source === 'qishui') return 'qishui';
+  if (source === 'bilibili' || song && /^bitrack/i.test(String(song.id || ''))) return 'bilibili';
   return 'netease';
 }
 
@@ -65,6 +67,7 @@ function trackIdentity(track) {
   else if (provider === 'qq') value = track.mid || track.songmid || track.id;
   else if (provider === 'kugou') value = track.hash || track.fileHash || track.audioHash || track.id;
   else if (provider === 'qishui') value = track.id || track.providerSongId || track.trackId || track.track_id;
+  else if (provider === 'bilibili') value = track.bvid || track.id;
   else value = track.id;
   value = cleanText(value, '', 512);
   return value ? `${provider}:${provider === 'kugou' ? value.toLowerCase() : value}` : '';

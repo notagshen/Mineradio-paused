@@ -10,6 +10,7 @@ function songDurationLabel(song) {
 }
 function songSourceLabel(song) {
   if (!song) return '未知';
+  if (song.provider === 'bilibili' || song.source === 'bilibili' || song.type === 'bilibili' || /^bitrack/i.test(String(song.id || ''))) return '哔哩哔哩';
   if (song.provider === 'spotify' || song.source === 'spotify' || song.type === 'spotify' || song.spotifyId || song.spotifyUri) return 'Spotify';
   if (song.provider === 'qq' || song.source === 'qq' || song.type === 'qq') return 'QQ 音乐';
   if (song.provider === 'qishui' || song.source === 'qishui' || song.type === 'qishui') return '汽水音乐';
@@ -117,6 +118,7 @@ function albumDetailMissingText(song) {
   var provider = songProviderKey(song);
   if (provider === 'kugou') return '当前酷狗歌曲缺少稳定专辑详情接口，暂不能按当前音源打开专辑。';
   if (provider === 'qishui') return '汽水当前作为匹配源接入，暂不能按当前音源打开专辑详情。';
+  if (provider === 'bilibili') return 'B 站视频曲目暂不支持按专辑打开。';
   return '当前歌曲缺少可用专辑 ID，重新搜索或播放新版结果后再打开专辑。';
 }
 function albumCollectionConfig(song) {
@@ -1184,6 +1186,14 @@ var SONG_ACCOUNT_ACTION_ADAPTERS = {
     collect: false,
     createPlaylist: false,
     readOnly: true
+  },
+  bilibili: {
+    provider: 'bilibili',
+    label: '哔哩哔哩',
+    like: false,
+    collect: false,
+    createPlaylist: false,
+    readOnly: true
   }
 };
 function songAccountProvider(song) {
@@ -1237,6 +1247,7 @@ function playlistAccountProvider(playlist) {
   return /^(mineradio|netease|qq|kugou|qishui|spotify)$/.test(provider) ? provider : 'netease';
 }
 function songAccountLoginStatus(provider) {
+  if (provider === 'bilibili') return { provider: 'bilibili', loggedIn: false };
   if (provider === 'spotify') return spotifyLoginStatus || {};
   if (provider === 'qishui') return qishuiLoginStatus || {};
   if (provider === 'kugou') return kugouLoginStatus || {};
@@ -1251,6 +1262,7 @@ function isSongAccountLoggedIn(provider) {
 }
 function songAccountUnsupportedMessage(provider, action) {
   var adapter = songAccountAdapter(provider);
+  if (provider === 'bilibili') return action === 'collect' ? 'B 站视频暂不支持同步到 B 站收藏夹，可收藏到 Mineradio 内置歌单' : 'B 站视频暂不支持同步红心';
   if (adapter && adapter.readOnly) return adapter.label + '当前仅支持读取账号收藏，暂不支持写回';
   if (provider === 'qishui') return '汽水音乐当前会话暂不支持此账号操作';
   if (provider === 'local') return '本地文件暂不支持同步' + (action === 'collect' ? '到歌单' : '红心');

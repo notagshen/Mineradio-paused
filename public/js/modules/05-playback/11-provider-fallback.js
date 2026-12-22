@@ -6,6 +6,7 @@ function playbackProviderLabel(song) {
   if (provider === 'kugou') return '酷狗音乐';
   if (provider === 'qishui') return '汽水音乐';
   if (provider === 'spotify') return 'Spotify';
+  if (provider === 'bilibili') return '哔哩哔哩';
   return '网易云';
 }
 function playbackLoginProvider(song) {
@@ -457,6 +458,7 @@ function awaitSourceFallbackBudget(promise, recovery) {
 function sourceFallbackProviderTitle(provider) {
   if (provider === 'qq') return 'QQ 音乐';
   if (provider === 'kugou') return '酷狗音乐';
+  if (provider === 'bilibili') return '哔哩哔哩';
   return '网易云';
 }
 function sourceFallbackProviderReady(provider) {

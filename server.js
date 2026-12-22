@@ -113,6 +113,12 @@ const {
 const qishuiQrLogin = require('./qishui-qr-login');
 const { clearSpotifyToken } = require('./spotify-api');
 const {
+  handleBilibiliSongUrl,
+  handleBilibiliSearch,
+  handleBilibiliLyric,
+  isBilibiliAudioUrl,
+} = require('./bilibili-api');
+const {
   appendCuefieldFeedback,
   readCuefieldFeedbackStats,
 } = require('./cuefield/feedback-log');
@@ -2831,6 +2837,10 @@ function audioProxyHeadersFor(audioUrl, range) {
     if (host.includes('qishui.com') || host.includes('byteimg.com') || host.includes('douyin')) headers.Referer = 'https://www.qishui.com/';
     const kugouReferer = kugouAudioReferer(audioUrl);
     if (kugouReferer) headers.Referer = kugouReferer;
+    if (isBilibiliAudioUrl(audioUrl)) {
+      headers.Referer = 'https://www.bilibili.com/';
+      headers.Origin = 'https://www.bilibili.com';
+    }
   } catch (e) {}
   if (range) headers.Range = range;
   return headers;
@@ -2918,12 +2928,19 @@ function sendAudioBuffer(res, buffer, contentType, range) {
 
 function audioContentTypeForUrl(audioUrl, upstreamType) {
   let pathname = '';
-  try { pathname = new URL(audioUrl).pathname.toLowerCase(); } catch (e) {}
+  let hostname = '';
+  try {
+    const parsed = new URL(audioUrl);
+    pathname = parsed.pathname.toLowerCase();
+    hostname = parsed.hostname.toLowerCase();
+  } catch (e) {}
   if (/\.flac$/.test(pathname)) return 'audio/flac';
   if (/\.mp3$/.test(pathname)) return 'audio/mpeg';
   if (/\.(m4a|mp4)$/.test(pathname)) return 'audio/mp4';
   if (/\.ogg$/.test(pathname)) return 'audio/ogg';
   if (/\.wav$/.test(pathname)) return 'audio/wav';
+  if (isBilibiliAudioUrl(audioUrl)) return 'audio/mp4';
+  if (upstreamType && /^application\/octet-stream/i.test(upstreamType) && (hostname.includes('bilivideo') || hostname.includes('akamaized') || hostname.includes('bilivideo.cn'))) return 'audio/mp4';
   return upstreamType || 'audio/mpeg';
 }
 
@@ -4691,6 +4708,11 @@ const server = http.createServer(async (req, res) => {
         albumRead: false, albumCollect: qishuiCookieHasLogin(qishuiCookie),
         commentsRead: qishuiCookieHasLogin(qishuiCookie), commentsWrite: qishuiCookieHasLogin(qishuiCookie),
         recentPlayReport: qishuiCookieHasLogin(qishuiCookie), listenReport: false,
+      },
+      bilibili: {
+        playlists: false, likeRead: false, likeWrite: false, albumRead: false,
+        albumCollect: false, commentsRead: false, commentsWrite: false,
+        search: true, publicCatalog: true, listenReport: false,
       },
     });
     return;
@@ -6618,7 +6640,8 @@ const server = http.createServer(async (req, res) => {
         res.end('Invalid cover url');
         return;
       }
-      const resp = await fetch(coverUrl, { headers: { 'User-Agent': UA, 'Referer': 'https://music.163.com/' } });
+      const coverHeaders = { 'User-Agent': UA, 'Referer': isBilibiliAudioUrl(coverUrl) ? 'https://www.bilibili.com/' : 'https://music.163.com/' };
+      const resp = await fetch(coverUrl, { headers: coverHeaders });
       const ct  = resp.headers.get('content-type') || 'image/jpeg';
       const cl  = resp.headers.get('content-length');
       const hdr = {
@@ -6633,6 +6656,40 @@ const server = http.createServer(async (req, res) => {
       while (true) { const c = await reader.read(); if (c.done) break; res.write(c.value); }
       res.end();
     } catch (err) { console.error('[Cover]', err); res.writeHead(500); res.end(); }
+    return;
+  }
+
+  // ---------- Bilibili (哔哩哔哩) 音源 ----------
+  if (pn === '/api/bilibili/song/url') {
+    try {
+      const result = await handleBilibiliSongUrl({
+        bvid: url.searchParams.get('bvid') || url.searchParams.get('id') || '',
+        cid: url.searchParams.get('cid') || '',
+        quality: url.searchParams.get('quality') || '',
+      });
+      sendJSON(res, result);
+    } catch (err) {
+      console.error('[BilibiliSongUrl]', err);
+      sendJSON(res, { provider: 'bilibili', source: 'bilibili', url: '', playable: false, error: err && err.code > 0 ? ('BILIBILI_' + err.code) : (err.message || 'BILIBILI_SONG_URL_FAILED'), message: err.message }, 502);
+    }
+    return;
+  }
+
+  if (pn === '/api/bilibili/search') {
+    try {
+      const keywords = url.searchParams.get('keywords') || '';
+      const limit = Math.max(4, Math.min(20, parseInt(url.searchParams.get('limit') || '12', 10) || 12));
+      const offset = Math.max(0, parseInt(url.searchParams.get('offset') || '0', 10) || 0);
+      sendJSON(res, await handleBilibiliSearch(keywords, limit, offset));
+    } catch (err) {
+      console.error('[BilibiliSearch]', err);
+      sendJSON(res, { provider: 'bilibili', error: err.message, message: 'B站搜索暂时不可用: ' + err.message, songs: [] }, 502);
+    }
+    return;
+  }
+
+  if (pn === '/api/bilibili/lyric') {
+    sendJSON(res, handleBilibiliLyric());
     return;
   }
 
