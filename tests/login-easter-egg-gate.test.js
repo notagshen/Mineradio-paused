@@ -25,42 +25,37 @@ async function run() {
     fs.writeFileSync(path.join(root, '.qishui-oauth.json'), '{"clientId":"keep"}', 'utf8');
     fs.writeFileSync(path.join(root, 'current-fx-autosave.json'), '{"keep":true}', 'utf8');
 
+    // Fork change: the easter egg gate is disabled. Startup must never clear
+    // saved credentials, and the gate must always report unlocked.
     let partitionClearCount = 0;
     const gate = new LoginEasterEggGate({ userDataPath: root, credentialRoots: [migrationRoot], now: () => 1234 });
-    const first = await gate.initialize(async () => {
-      partitionClearCount += 1;
-      fs.writeFileSync(path.join(root, '.cookie'), 'runtime-flush', 'utf8');
-      fs.writeFileSync(path.join(migrationRoot, '.cookie'), 'runtime-migration-flush', 'utf8');
-    });
-    assert.strictEqual(first.resetPerformed, true);
+    assert.strictEqual(gate.isUnlocked(), true);
+    const first = await gate.initialize(async () => { partitionClearCount += 1; });
+    assert.strictEqual(first.resetPerformed, false);
     assert.strictEqual(first.resetComplete, true);
-    assert.strictEqual(first.unlocked, false);
-    assert.strictEqual(partitionClearCount, 1);
+    assert.strictEqual(first.unlocked, true);
+    assert.strictEqual(partitionClearCount, 0);
     LOGIN_EASTER_EGG_CREDENTIAL_FILES.forEach((name) => {
-      assert.strictEqual(fs.existsSync(path.join(root, name)), false, `${name} should be cleared`);
-      assert.strictEqual(fs.existsSync(path.join(migrationRoot, name)), false, `${name} migration copy should be cleared`);
+      assert.strictEqual(fs.readFileSync(path.join(root, name), 'utf8'), 'legacy-login', `${name} should be kept`);
+      assert.strictEqual(fs.readFileSync(path.join(migrationRoot, name), 'utf8'), 'displaced-legacy-login', `${name} migration copy should be kept`);
     });
     assert.strictEqual(fs.existsSync(path.join(root, '.spotify-credentials.json')), true);
     assert.strictEqual(fs.existsSync(path.join(root, '.qishui-oauth.json')), true);
     assert.strictEqual(fs.existsSync(path.join(root, 'current-fx-autosave.json')), true);
-
-    assert.strictEqual(gate.unlock('世界和气').error, 'LOGIN_EASTER_EGG_INVALID');
-    assert.strictEqual(gate.unlock('世界和平').unlocked, true);
 
     fs.writeFileSync(path.join(root, '.cookie'), 'new-login', 'utf8');
     const reopened = new LoginEasterEggGate({ userDataPath: root, credentialRoots: () => [migrationRoot], now: () => 5678 });
     const second = await reopened.initialize(async () => { partitionClearCount += 1; });
     assert.strictEqual(second.resetPerformed, false);
     assert.strictEqual(second.unlocked, true);
-    assert.strictEqual(partitionClearCount, 1);
+    assert.strictEqual(partitionClearCount, 0);
     assert.strictEqual(fs.readFileSync(path.join(root, '.cookie'), 'utf8'), 'new-login');
-
-    const state = JSON.parse(fs.readFileSync(path.join(root, 'login-easter-egg.json'), 'utf8'));
-    assert.strictEqual(state.gateVersion, LOGIN_EASTER_EGG_GATE_VERSION);
-    assert.strictEqual(state.cookieResetVersion, LOGIN_EASTER_EGG_GATE_VERSION);
-    assert.strictEqual(state.unlocked, true);
+    assert.strictEqual(fs.existsSync(path.join(root, 'login-easter-egg.json')), false, 'startup must not write easter egg state');
+    assert.strictEqual(reopened.unlock('世界和平').unlocked, true);
+    assert.strictEqual(reopened.unlock('世界和气').unlocked, true, 'passphrase no longer gates login');
     assert.deepStrictEqual(normalizeLoginEasterEggCharacters(' 世 界 和 平 多 '), ['世', '界', '和', '平']);
 
+    // The 退出登录 action still clears saved logins, but stays unlocked.
     LOGIN_EASTER_EGG_CREDENTIAL_FILES.forEach((name) => {
       fs.writeFileSync(path.join(root, name), 'replayed-login', 'utf8');
       fs.writeFileSync(path.join(migrationRoot, name), 'replayed-migration-login', 'utf8');
@@ -73,22 +68,21 @@ async function run() {
     assert.strictEqual(replayReset.ok, true);
     assert.strictEqual(replayReset.replayReset, true);
     assert.strictEqual(replayReset.resetComplete, true);
-    assert.strictEqual(replayReset.unlocked, false);
-    assert.strictEqual(partitionClearCount, 2);
+    assert.strictEqual(replayReset.unlocked, true);
+    assert.strictEqual(partitionClearCount, 1);
     LOGIN_EASTER_EGG_CREDENTIAL_FILES.forEach((name) => {
-      assert.strictEqual(fs.existsSync(path.join(root, name)), false, `${name} should be cleared for replay`);
-      assert.strictEqual(fs.existsSync(path.join(migrationRoot, name)), false, `${name} migration copy should be cleared for replay`);
+      assert.strictEqual(fs.existsSync(path.join(root, name)), false, `${name} should be cleared on logout`);
+      assert.strictEqual(fs.existsSync(path.join(migrationRoot, name)), false, `${name} migration copy should be cleared on logout`);
     });
     assert.strictEqual(fs.existsSync(path.join(root, '.spotify-credentials.json')), true);
     assert.strictEqual(fs.existsSync(path.join(root, '.qishui-oauth.json')), true);
-    fs.writeFileSync(path.join(migrationRoot, '.cookie'), 'stale-cookie-before-locked-restart', 'utf8');
-    const lockedRestart = new LoginEasterEggGate({ userDataPath: root, credentialRoots: [migrationRoot], now: () => 9012 });
-    const lockedStatus = await lockedRestart.initialize(async () => { partitionClearCount += 1; });
-    assert.strictEqual(lockedStatus.resetPerformed, false);
-    assert.strictEqual(lockedStatus.unlocked, false);
-    assert.strictEqual(partitionClearCount, 3, 'a locked restart must audit sessions again');
-    assert.strictEqual(fs.existsSync(path.join(migrationRoot, '.cookie')), false, 'locked restart must remove restored migration credentials');
-    assert.strictEqual(lockedRestart.unlock('世界和平').unlocked, true, 'replayed gate should unlock again');
+    fs.writeFileSync(path.join(migrationRoot, '.cookie'), 'cookie-before-restart', 'utf8');
+    const restarted = new LoginEasterEggGate({ userDataPath: root, credentialRoots: [migrationRoot], now: () => 9012 });
+    const restartedStatus = await restarted.initialize(async () => { partitionClearCount += 1; });
+    assert.strictEqual(restartedStatus.resetPerformed, false);
+    assert.strictEqual(restartedStatus.unlocked, true);
+    assert.strictEqual(partitionClearCount, 1, 'restart must not clear provider sessions');
+    assert.strictEqual(fs.existsSync(path.join(migrationRoot, '.cookie')), true, 'restart must keep saved credentials');
 
     const main = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'main.js'), 'utf8');
     assert(main.indexOf('migrateLegacyAuthStorage();') < main.indexOf('await initializeLoginEasterEggGate();'));
@@ -110,7 +104,8 @@ async function run() {
 
     const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
     ['/api/login/cookie', '/api/login/qr/key', '/api/qq/login/cookie', '/api/kugou/login/cookie', '/api/qishui/login/qrcode', '/api/qishui/login/check']
-      .forEach((route) => assert(server.includes(`'${route}'`), `${route} gate missing`));
+      .forEach((route) => assert(server.includes(`'${route}'`), `${route} route missing`));
+    assert(!server.includes('LOGIN_EASTER_EGG_LOCKED'), 'login routes must not be easter-egg gated');
     assert(!server.includes("pn === '/api/qishui/login/token'"), 'legacy Qishui token-login route must stay removed');
     assert(!server.includes("pn === '/api/qishui/login/cookie'"), 'legacy Qishui cookie-login route must stay removed');
     assert(server.includes('function clearAllRuntimeLoginCredentials(reason)'));

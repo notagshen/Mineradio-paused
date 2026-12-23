@@ -28,21 +28,10 @@ function loginEasterEggBrowserPreviewUnlocked() {
 }
 
 async function ensureLoginEasterEggStatus(force) {
-  if (!force && loginEasterEggState.ready) return loginEasterEggState.unlocked;
-  if (!force && loginEasterEggStatusPromise) return loginEasterEggStatusPromise;
-  loginEasterEggStatusPromise = (async function () {
-    var api = window.desktopWindow;
-    var status = null;
-    if (api && typeof api.getLoginEasterEggStatus === 'function') {
-      try { status = await api.getLoginEasterEggStatus(); } catch (_) { status = null; }
-    } else {
-      status = { ok: true, unlocked: loginEasterEggBrowserPreviewUnlocked(), browserPreview: true };
-    }
-    loginEasterEggState.ready = true;
-    loginEasterEggState.unlocked = !!(status && status.ok && status.unlocked);
-    return loginEasterEggState.unlocked;
-  })().finally(function () { loginEasterEggStatusPromise = null; });
-  return loginEasterEggStatusPromise;
+  // Fork change: the login easter egg gate is disabled; login is always available.
+  loginEasterEggState.ready = true;
+  loginEasterEggState.unlocked = true;
+  return true;
 }
 
 function loginEasterEggAllowsStartupGuide() {
@@ -318,7 +307,7 @@ function resetLoginEasterEggUiForReplay() {
   if (loginEasterEggState.achievementTimer) window.clearTimeout(loginEasterEggState.achievementTimer);
   loginEasterEggStatusPromise = null;
   loginEasterEggState.ready = true;
-  loginEasterEggState.unlocked = false;
+  loginEasterEggState.unlocked = true;
   loginEasterEggState.clickCount = 0;
   loginEasterEggState.revealed = false;
   loginEasterEggState.attempts = 0;
@@ -357,7 +346,7 @@ function resetLoginEasterEggUiForReplay() {
   }
   var toast = document.getElementById('login-easter-achievement');
   if (toast) toast.classList.remove('show');
-  setLoginEasterEggMode(true);
+  setLoginEasterEggMode(false);
   bindLoginEasterEggGate();
 }
 

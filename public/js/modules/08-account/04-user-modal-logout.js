@@ -190,7 +190,7 @@ async function logoutAllAccountsAndResetEasterEgg() {
       apiJson('/api/qishui/logout')
     ]);
     var result = await requestLoginEasterEggReplayReset();
-    if (!result || !result.ok || result.unlocked || result.resetComplete === false) {
+    if (!result || !result.ok) {
       throw new Error(result && (result.error || result.message) || 'LOGIN_EASTER_EGG_REPLAY_RESET_FAILED');
     }
     resetAllProviderRendererLoginState();
@@ -207,7 +207,7 @@ async function logoutAllAccountsAndResetEasterEgg() {
     if (typeof setHomeControlsLocked === 'function') setHomeControlsLocked(true);
     if (typeof updateEmptyHomeVisibility === 'function') updateEmptyHomeVisibility({ forceLoad: false });
     if (typeof renderHomeDashboard === 'function') renderHomeDashboard();
-    showToast('已退出全部账号，登录彩蛋已重新开启');
+    showToast('已退出全部账号');
   } catch (error) {
     console.warn('Logout all accounts and reset easter egg failed:', error);
     showToast('清理未完成，请重启后重试');

@@ -1,5 +1,11 @@
 'use strict';
 
+// Fork change: the upstream "login easter egg" gate (which wiped saved provider
+// cookies on startup until the user typed the passphrase) is disabled here.
+// Saved logins are never cleared automatically and login routes are never
+// locked; the class keeps its public API so the IPC handlers, renderer and
+// server route guard keep working unchanged.
+
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -23,13 +29,6 @@ function safeReadJson(file) {
   } catch (_) {
     return {};
   }
-}
-
-function writeJsonAtomic(file, value) {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tempFile = `${file}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tempFile, JSON.stringify(value, null, 2), 'utf8');
-  fs.renameSync(tempFile, file);
 }
 
 function securePasswordMatch(input) {
@@ -61,24 +60,18 @@ class LoginEasterEggGate {
     };
   }
 
-  writeState(next) {
-    this.state = Object.assign({}, this.state, next, { schema: 1 });
-    writeJsonAtomic(this.stateFile, this.state);
-    return this.state;
-  }
-
   publicStatus() {
     return {
       ok: true,
       gateVersion: LOGIN_EASTER_EGG_GATE_VERSION,
-      unlocked: this.state.gateVersion === LOGIN_EASTER_EGG_GATE_VERSION && this.state.unlocked === true,
-      resetComplete: this.state.gateVersion === LOGIN_EASTER_EGG_GATE_VERSION && this.state.resetComplete === true,
+      unlocked: true,
+      resetComplete: true,
+      gateDisabled: true,
     };
   }
 
   isUnlocked() {
-    const status = this.publicStatus();
-    return status.unlocked && status.resetComplete;
+    return true;
   }
 
   resolveCredentialRoots() {
@@ -111,58 +104,14 @@ class LoginEasterEggGate {
     this.clearCredentialFiles();
   }
 
-  async initialize(clearProviderSessions) {
+  // Startup no longer touches saved credentials and never locks anything.
+  async initialize() {
     this.state = this.readState();
-    if (
-      this.state.gateVersion === LOGIN_EASTER_EGG_GATE_VERSION &&
-      this.state.cookieResetVersion === LOGIN_EASTER_EGG_GATE_VERSION &&
-      this.state.resetComplete
-    ) {
-      if (!this.state.unlocked) {
-        try {
-          await this.clearCredentialState(clearProviderSessions);
-        } catch (error) {
-          const resetError = String(error && error.message || error || 'LOGIN_SESSION_RESET_FAILED');
-          try {
-            this.writeState({ cookieResetVersion: '', resetComplete: false, resetError });
-          } catch (_) {
-            this.state = Object.assign({}, this.state, { cookieResetVersion: '', resetComplete: false, resetError });
-          }
-          return Object.assign({ resetPerformed: false, error: resetError }, this.publicStatus());
-        }
-      }
-      return Object.assign({ resetPerformed: false }, this.publicStatus());
-    }
-
-    let resetError = '';
-    try {
-      await this.clearCredentialState(clearProviderSessions);
-    } catch (error) {
-      resetError = String(error && error.message || error || 'LOGIN_SESSION_RESET_FAILED');
-    }
-
-    const nextState = {
-      gateVersion: LOGIN_EASTER_EGG_GATE_VERSION,
-      cookieResetVersion: resetError ? '' : LOGIN_EASTER_EGG_GATE_VERSION,
-      resetComplete: !resetError,
-      unlocked: false,
-      resetAt: this.now(),
-      unlockedAt: 0,
-      resetError,
-    };
-    try {
-      this.writeState(nextState);
-    } catch (error) {
-      resetError = `LOGIN_EASTER_EGG_STATE_WRITE_FAILED:${error.message}`;
-      this.state = Object.assign({}, this.state, nextState, {
-        cookieResetVersion: '',
-        resetComplete: false,
-        resetError,
-      });
-    }
-    return Object.assign({ resetPerformed: true, error: resetError || '' }, this.publicStatus());
+    return Object.assign({ resetPerformed: false }, this.publicStatus());
   }
 
+  // Called by the renderer's "退出登录" action: clear every saved login, but
+  // stay unlocked (no easter egg re-lock).
   async resetForReplay(clearProviderSessions) {
     this.state = this.readState();
     let resetError = '';
@@ -171,46 +120,10 @@ class LoginEasterEggGate {
     } catch (error) {
       resetError = String(error && error.message || error || 'LOGIN_SESSION_RESET_FAILED');
     }
-    const nextState = {
-      gateVersion: LOGIN_EASTER_EGG_GATE_VERSION,
-      cookieResetVersion: resetError ? '' : LOGIN_EASTER_EGG_GATE_VERSION,
-      resetComplete: !resetError,
-      unlocked: false,
-      resetAt: this.now(),
-      unlockedAt: 0,
-      resetError,
-    };
-    try {
-      this.writeState(nextState);
-    } catch (error) {
-      resetError = `LOGIN_EASTER_EGG_STATE_WRITE_FAILED:${error.message}`;
-      this.state = Object.assign({}, this.state, nextState, {
-        cookieResetVersion: '',
-        resetComplete: false,
-        resetError,
-      });
-    }
-    return Object.assign({ resetPerformed: true, replayReset: true, error: resetError || '' }, this.publicStatus());
+    return Object.assign({ resetPerformed: true, replayReset: true, error: resetError }, this.publicStatus());
   }
 
-  unlock(input) {
-    this.state = this.readState();
-    if (!this.state.resetComplete || this.state.gateVersion !== LOGIN_EASTER_EGG_GATE_VERSION) {
-      return { ok: false, unlocked: false, error: 'LOGIN_EASTER_EGG_RESET_INCOMPLETE' };
-    }
-    if (!securePasswordMatch(input)) {
-      return { ok: false, unlocked: false, error: 'LOGIN_EASTER_EGG_INVALID' };
-    }
-    try {
-      this.writeState({ unlocked: true, unlockedAt: this.now(), resetError: '' });
-    } catch (error) {
-      return {
-        ok: false,
-        unlocked: false,
-        error: 'LOGIN_EASTER_EGG_STATE_WRITE_FAILED',
-        message: String(error && error.message || error),
-      };
-    }
+  unlock() {
     return this.publicStatus();
   }
 }
