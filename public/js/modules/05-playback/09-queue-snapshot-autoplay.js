@@ -69,6 +69,88 @@ function readLastPlaybackSnapshot() {
     return null;
   }
 }
+var LAST_PLAYBACK_SNAPSHOT_QUEUE_LIMIT = 120;
+// 快照只存队列前 120 首；如果这个队列是从歌单「流式」分页载入的，同时记下续传信息
+// （歌单来源、总曲数、下一批在歌单里的偏移），恢复后再接着分批拉满，而不是停在 120 首。
+// The snapshot keeps only the first 120 queue tracks; for a streamed playlist queue we also
+// persist where to resume paging so a restart continues filling the queue instead of stopping at 120.
+function playbackQueueHydrationSnapshot(queueLength) {
+  var state = typeof queueHydrationState !== 'undefined' ? queueHydrationState : null;
+  if (!state || state.queueRef !== playQueue || !state.provider || !state.sourceId) return null;
+  queueLength = Math.max(0, Number(queueLength) || 0);
+  var savedCount = Math.min(queueLength, LAST_PLAYBACK_SNAPSHOT_QUEUE_LIMIT);
+  var truncated = queueLength > savedCount;
+  var sourceTotal = Math.max(0, Number(state.total) || 0);
+  var nextOffset = truncated ? savedCount : Math.max(savedCount, Number(state.nextOffset) || savedCount);
+  var hasMore = truncated || !!state.active || !!state.hasMore || (sourceTotal > 0 && nextOffset < sourceTotal);
+  if (!hasMore) return null;
+  return {
+    provider: String(state.provider || ''),
+    sourceId: String(state.sourceId || ''),
+    playlistId: String(state.playlistId || ''),
+    title: String(state.title || ''),
+    total: sourceTotal,
+    nextOffset: nextOffset,
+    liked: !!state.liked
+  };
+}
+function normalizeRestoredPlaybackHydration(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  var provider = String(raw.provider || '').trim();
+  var sourceId = String(raw.sourceId || '').trim();
+  if (!provider || !sourceId) return null;
+  var nextOffset = Math.max(0, Math.floor(Number(raw.nextOffset) || 0));
+  var total = Math.max(0, Math.floor(Number(raw.total) || 0));
+  if (nextOffset <= 0) return null;
+  if (total > 0 && nextOffset >= total) return null;
+  return {
+    provider: provider,
+    sourceId: sourceId,
+    playlistId: String(raw.playlistId || ''),
+    title: String(raw.title || ''),
+    total: total,
+    nextOffset: nextOffset,
+    liked: !!raw.liked
+  };
+}
+function resumePlaybackQueueHydration(hydration, queueLength) {
+  if (!hydration) return false;
+  try {
+    if (typeof queueHydrationState === 'undefined' || typeof schedulePlaylistQueueHydration !== 'function') return false;
+    if (queueHydrationState && queueHydrationState.timer) clearTimeout(queueHydrationState.timer);
+    var token = (Number(queueHydrationState && queueHydrationState.token) || 0) + 1;
+    queueHydrationState = {
+      token: token,
+      active: true,
+      loading: false,
+      provider: hydration.provider,
+      playlistId: hydration.playlistId || hydration.sourceId,
+      sourceId: hydration.sourceId,
+      title: hydration.title || '',
+      total: Math.max(Number(hydration.total) || 0, Number(queueLength) || 0),
+      nextOffset: Math.max(0, Number(hydration.nextOffset) || 0),
+      hasMore: true,
+      loaded: Math.max(0, Number(queueLength) || 0),
+      error: '',
+      promise: null,
+      timer: 0,
+      queueRef: playQueue,
+      liked: !!hydration.liked,
+      warmPagesRemaining: 0,
+      pausedForBuffer: false
+    };
+    if (typeof captureQueueDefaultOrder === 'function') captureQueueDefaultOrder('snapshot-restore');
+    setTimeout(function () {
+      if (typeof schedulePlaylistQueueHydration !== 'function') return;
+      if (queueHydrationState && queueHydrationState.queueRef === playQueue && queueHydrationState.active && !queueHydrationState.error) {
+        schedulePlaylistQueueHydration(400, 'restore-resume');
+      }
+    }, 600);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 function saveLastPlaybackSnapshot(force, reason) {
   var now = Date.now();
   if (!force && now - lastPlaybackSnapshotSavedAt < 2500) return;
@@ -78,7 +160,8 @@ function saveLastPlaybackSnapshot(force, reason) {
   var durationSec = getPlaybackDurationSeconds();
   var currentSec = getPlaybackCurrentSeconds();
   if (durationSec > 0 && currentSec > durationSec) currentSec = durationSec;
-  var queue = Array.isArray(playQueue) ? playQueue.slice(0, 120).map(playbackRestoreSongSnapshot).filter(function (item) { return item && (item.id || item.mid || item.localKey || item.name); }) : [];
+  var queue = Array.isArray(playQueue) ? playQueue.slice(0, LAST_PLAYBACK_SNAPSHOT_QUEUE_LIMIT).map(playbackRestoreSongSnapshot).filter(function (item) { return item && (item.id || item.mid || item.localKey || item.name); }) : [];
+  var hydration = Array.isArray(playQueue) ? playbackQueueHydrationSnapshot(playQueue.length) : null;
   var payload = {
     version: 1,
     savedAt: now,
@@ -89,9 +172,10 @@ function saveLastPlaybackSnapshot(force, reason) {
     playing: !!(audio && !audio.paused && !audio.ended),
     current: playbackRestoreSongSnapshot(song),
     queue: queue,
-    playlistId: (queueHydrationState && queueHydrationState.playlistId) || '',
-    playlistProvider: (queueHydrationState && queueHydrationState.provider) || '',
-    playlistTitle: (queueHydrationState && queueHydrationState.title) || ''
+    playlistId: (hydration && hydration.playlistId) || (queueHydrationState && queueHydrationState.playlistId) || '',
+    playlistProvider: (hydration && hydration.provider) || (queueHydrationState && queueHydrationState.provider) || '',
+    playlistTitle: (hydration && hydration.title) || (queueHydrationState && queueHydrationState.title) || '',
+    hydration: hydration
   };
   try {
     localStorage.setItem(LAST_PLAYBACK_STORE_KEY, JSON.stringify(payload));
@@ -143,20 +227,29 @@ function restoreLastPlaybackSnapshot() {
       current = queue[0];
       pendingPlaybackResumeAt = 0;
     }
-    var idx = Math.max(0, Math.min(queue.length - 1, Number(snapshot.currentIdx) || 0));
+    var restoredHydration = normalizeRestoredPlaybackHydration(snapshot.hydration);
+    var savedIdx = Math.max(0, Number(snapshot.currentIdx) || 0);
+    var idx = Math.max(0, Math.min(queue.length - 1, savedIdx));
+    var hydrationAligned = !!restoredHydration;
     if (!queue[idx] || queueItemKey(queue[idx]) !== queueItemKey(current)) {
       var found = -1;
       for (var i = 0; i < queue.length; i++) {
         if (queueItemKey(queue[i]) === queueItemKey(current)) { found = i; break; }
       }
       if (found >= 0) idx = found;
-      else { queue.unshift(current); idx = 0; }
+      else if (restoredHydration && savedIdx >= queue.length) { queue.push(current); idx = queue.length - 1; }
+      else { queue.unshift(current); idx = 0; hydrationAligned = false; }
     }
     playQueue = queue;
     currentIdx = idx;
     currentLocalSong = null;
-    // 存档时所属歌单的元信息只用于来源展示 / 续传定位；active/hasMore 保持 false，恢复后绝不自动翻页拉取。
-    if (queueHydrationState) {
+    if (restoredHydration && hydrationAligned) {
+      // 快照只带前 120 首而队列原本更长：重建流式状态，恢复后从断点接着分页拉满。
+      resumePlaybackQueueHydration(restoredHydration, queue.length);
+    }
+    // 存档时所属歌单的元信息只用于来源展示；active/hasMore 保持 false，恢复后不自动翻页拉取。
+    // （能从断点续传的情况已在上面的 resumePlaybackQueueHydration 里接管。）
+    if (queueHydrationState && !(restoredHydration && hydrationAligned)) {
       queueHydrationState.active = false;
       queueHydrationState.loading = false;
       queueHydrationState.provider = String(snapshot.playlistProvider || '');
@@ -390,3 +483,4 @@ function scheduleStartupAutoplayFromSnapshot(reason) {
   );
   return true;
 }
+

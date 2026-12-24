@@ -36,7 +36,7 @@ pub const BUILT_IN_PLAYLIST_FILE: &str = "built-in-playlists.json";
 pub const BUILT_IN_PLAYLIST_VERSION: f64 = 1.0;
 
 const MAX_PLAYLISTS: usize = 100;
-const MAX_TRACKS_PER_PLAYLIST: usize = 5000;
+const MAX_TRACKS_PER_PLAYLIST: usize = 10_000;
 const MAX_INDEX_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_TRACK_BYTES: usize = 48 * 1024;
 
