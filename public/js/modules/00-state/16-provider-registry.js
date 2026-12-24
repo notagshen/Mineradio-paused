@@ -112,6 +112,21 @@ var PROVIDER_REGISTRY_ROWS = [
     caps: { login: true, mainSearch: true, sourceSwitcher: true, directFallback: false, preferred: true }
   },
   {
+    key: 'bilibili',
+    badge: 'B站',
+    // B站/哔哩哔哩是品牌名，各语言统一，不另造词典键（同 Spotify / Apple Music）。
+    // Bilibili is a brand name in every locale, so no dictionary key is needed.
+    labelKey: '',
+    labelFallback: '哔哩哔哩',
+    compactKey: '',
+    compactFallback: 'B站',
+    appKey: '',
+    appFallback: '哔哩哔哩',
+    searchPath: '/api/bilibili/search',
+    // fork 新增平台：无登录、无直链换源（按歌名搜视频不现实），只进入主搜索（B站页签 +「全部」聚合）。
+    caps: { login: false, mainSearch: true, sourceSwitcher: false, directFallback: false, preferred: false }
+  },
+  {
     key: 'spotify',
     badge: 'SP',
     // Spotify 是品牌名，四语都写作 "Spotify"，不另造词典键（给品牌名建键会与既有同值键

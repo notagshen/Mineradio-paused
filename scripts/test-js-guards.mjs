@@ -66,4 +66,16 @@ const song = { provider: 'qq', type: 'song', name: '测试歌曲' };
   assert.equal(handled, null, '手动换源失败不得静默自动换源');
 }
 
-console.log('js-guards: 3 assertions passed');
+// 4) B 站曲目：来自视频检索，标题/UP 主与音乐平台元数据对不上，默认源优化必须直接跳过且不发起搜索。
+{
+  const mod = loadGuards();
+  stubHost(mod, 'netease');
+  let lookups = 0;
+  mod.searchAlternatePlatformSongWithinBudget = async () => { lookups++; return { provider: 'netease', type: 'song' }; };
+  const biliSong = { provider: 'bilibili', type: 'song', id: 'bitrack_v_BV1test', name: '【无损】测试视频' };
+  const pulled = await mod.resolvePreferredSourceSong(biliSong, {});
+  assert.equal(pulled, null, 'B 站曲目必须跳过默认源替换');
+  assert.equal(lookups, 0, 'B 站曲目不得触发默认源搜索');
+}
+
+console.log('js-guards: 4 assertions passed');

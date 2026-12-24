@@ -853,6 +853,8 @@ function openSearchResultArtist(index) {
 // The platforms the search panel offers come from the registry's mainSearch capability.
 var MUSIC_SEARCH_PROVIDER_ORDER = providerRegistryKeysWith('mainSearch');
 function searchProviderStatus(provider) {
+  // B 站公开目录检索不需要登录，固定可用，不能借用网易云登录态来判断。
+  if (provider === 'bilibili') return { provider: 'bilibili', loggedIn: false, publicCatalog: true, searchReady: true, capabilities: { search: true } };
   if (typeof platformStatus === 'function') return platformStatus(provider);
   if (provider === 'spotify') return spotifyLoginStatus;
   if (provider === 'qishui') return qishuiLoginStatus;
@@ -907,7 +909,7 @@ function searchQueryTokens(text) {
   return raw.split(/[\s·・，。,.!?！？"“”‘’()（）【】\[\]\-_/]+/).map(function (token) {
     return simpleSearchNorm(token);
   }).filter(function (token, index, all) {
-    if (!token || /^(qq|网易云|网易云音乐|酷狗|酷狗音乐|汽水|汽水音乐|spotify|applemusic|apple music|苹果音乐)$/.test(token)) return false;
+    if (!token || /^(qq|网易云|网易云音乐|酷狗|酷狗音乐|汽水|汽水音乐|bilibili|b站|哔哩哔哩|哔哩|spotify|applemusic|apple music|苹果音乐)$/.test(token)) return false;
     return all.indexOf(token) === index;
   });
 }
@@ -1081,7 +1083,7 @@ function scoreSongSearchResult(song, q, sourceIndex) {
   if (song && song.playable === false) score -= 6;
   return score;
 }
-function mergeSongSearchResults(neteaseSongs, qqSongs, kugouSongs, qishuiSongs, spotifySongs, applemusicSongs, limit, q) {
+function mergeSongSearchResults(neteaseSongs, qqSongs, kugouSongs, qishuiSongs, bilibiliSongs, spotifySongs, applemusicSongs, limit, q) {
   var out = [];
   var providerSeen = {};
   var canonicalSeen = {};
@@ -1104,6 +1106,7 @@ function mergeSongSearchResults(neteaseSongs, qqSongs, kugouSongs, qishuiSongs, 
   (qqSongs || []).forEach(function (song, i) { push(song, i); });
   (kugouSongs || []).forEach(function (song, i) { push(song, i); });
   (qishuiSongs || []).forEach(function (song, i) { push(song, i); });
+  (bilibiliSongs || []).forEach(function (song, i) { push(song, i); });
   (spotifySongs || []).forEach(function (song, i) { push(song, i); });
   (applemusicSongs || []).forEach(function (song, i) { push(song, i); });
   out.sort(function (a, b) { return (b._searchScore || 0) - (a._searchScore || 0); });
@@ -1143,17 +1146,18 @@ async function fetchMusicSearchResults(q, mode, previousPages, onPartial) {
   Object.keys(previousPages || {}).forEach(function (provider) {
     providerPages[provider] = Object.assign({}, previousPages[provider]);
   });
-  var pageLimitByProvider = { netease: 18, qq: 12, kugou: 12, qishui: 12, spotify: 10, applemusic: 10 };
+  var pageLimitByProvider = { netease: 18, qq: 12, kugou: 12, qishui: 12, bilibili: 12, spotify: 10, applemusic: 10 };
   var fetchProviders = providers.filter(function (provider) {
     return !previousPages || !previousPages[provider] || previousPages[provider].hasMore;
   });
-  var songsByProvider = { netease: [], qq: [], kugou: [], qishui: [], spotify: [], applemusic: [] };
+  var songsByProvider = { netease: [], qq: [], kugou: [], qishui: [], bilibili: [], spotify: [], applemusic: [] };
   function mergedSongs() {
     return mergeSongSearchResults(
       songsByProvider.netease,
       songsByProvider.qq,
       songsByProvider.kugou,
       songsByProvider.qishui,
+      songsByProvider.bilibili,
       songsByProvider.spotify,
       songsByProvider.applemusic,
       MUSIC_SEARCH_MAX_RESULTS,

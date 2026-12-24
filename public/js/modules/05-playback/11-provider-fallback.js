@@ -739,6 +739,8 @@ async function resolvePreferredSourceSong(song, opts) {
   if (opts.fallbackDepth > 0 || opts.albumGaplessHandoff || opts.qualitySwitch) return null;
   var current = normalizePlaybackProvider(songProviderKey(song));
   if (!current) return null;
+  // B站曲目是用户按视频选的，标题/UP 主与音乐平台未必对得上；跳过默认源替换，既避免换错也省掉一轮搜索等待。
+  if (current === 'bilibili') return null;
   // 已经是默认源，或者用户选了「不指定」，都无事可做（后者是最常见的零开销路径）。
   if (current === preferred) return null;
   var order = preferredSourceLookupOrder(song);

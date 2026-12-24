@@ -8,7 +8,7 @@
 
 | 改动 | 说明 |
 | --- | --- |
-| **B 站（哔哩哔哩）音源** | 新增 `bilibili` 平台。Rust 后端新增 `/api/bilibili/search`、`/api/bilibili/song/url`、`/api/bilibili/lyric` 三个接口：可按关键词搜索 B 站视频，可用 BV 号 / `cid` 解析视频的 DASH 音频流（默认选最高码率音轨）；音频代理与封面代理会为 B 站 CDN 自动补齐 `Referer` / `Origin`。前端已接入 B 站曲目的播放、来源标签、音质档位（B站最高码率 / B站标准 / B站省流）与封面，内置歌单库允许保存 `bilibili` 曲目（保留 `bvid` / `cid` 等字段）。 |
+| **B 站（哔哩哔哩）音源** | 新增 `bilibili` 平台。Rust 后端新增 `/api/bilibili/search`、`/api/bilibili/song/url`、`/api/bilibili/lyric` 三个接口：可按关键词搜索 B 站视频，可用 BV 号 / `cid` 解析视频的 DASH 音频流（默认选最高码率音轨）；音频代理与封面代理会为 B 站 CDN 自动补齐 `Referer` / `Origin`。前端已接入 B 站曲目的搜索（新增「B站」搜索页签，也会在「全部」中聚合）、播放、来源标签、音质档位（B站最高码率 / B站标准 / B站省流）与封面，内置歌单库允许保存 `bilibili` 曲目（保留 `bvid` / `cid` 等字段）。 |
 | **内置歌单上限 5000 → 10000 首** | 单个内置歌单的曲目数上限由 5000 提升到 10000（`src-tauri/src/playlists.rs`）。 |
 | **重启后恢复完整队列（流式续传）** | 从大歌单「流式分页载入」的播放队列，重启后不再只恢复前 120 首：快照额外记录歌单来源、总曲数与已载入偏移，恢复时从断点起在后台继续分批拉满，并保持原来的播放位置与当前曲目（`public/js/modules/05-playback/09-queue-snapshot-autoplay.js`）。 |
 

@@ -367,6 +367,12 @@ body.empty-home-active.diy-mode #search-area:not(.has-results):not(.search-busy)
   background: rgba(69, 214, 143, .075)
 }
 
+.tag-source.bilibili {
+  color: #ffd6e2;
+  border-color: rgba(251, 114, 153, .32);
+  background: rgba(251, 114, 153, .08)
+}
+
 .tag-source.spotify {
   color: #d8ffe2;
   border-color: rgba(30, 215, 96, .34);
@@ -389,6 +395,10 @@ body.empty-home-active.diy-mode #search-area:not(.has-results):not(.search-busy)
 
 .search-result.qishui-source:hover {
   background: rgba(69, 214, 143, .052)
+}
+
+.search-result.bilibili-source:hover {
+  background: rgba(251, 114, 153, .052)
 }
 
 .search-result.spotify-source:hover {
