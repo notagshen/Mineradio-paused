@@ -36,6 +36,83 @@ function readLastPlaybackSnapshot() {
     return null;
   }
 }
+var LAST_PLAYBACK_SNAPSHOT_QUEUE_LIMIT = 120;
+function playbackQueueHydrationSnapshot(queueLength) {
+  var state = typeof queueHydrationState !== 'undefined' ? queueHydrationState : null;
+  if (!state || state.queueRef !== playQueue || !state.provider || !state.sourceId) return null;
+  queueLength = Math.max(0, Number(queueLength) || 0);
+  var savedCount = Math.min(queueLength, LAST_PLAYBACK_SNAPSHOT_QUEUE_LIMIT);
+  var truncated = queueLength > savedCount;
+  var sourceTotal = Math.max(0, Number(state.total) || 0);
+  var nextOffset = truncated ? savedCount : Math.max(savedCount, Number(state.nextOffset) || savedCount);
+  var hasMore = truncated || !!state.active || !!state.hasMore || (sourceTotal > 0 && nextOffset < sourceTotal);
+  if (!hasMore) return null;
+  return {
+    provider: String(state.provider || ''),
+    sourceId: String(state.sourceId || ''),
+    playlistId: String(state.playlistId || ''),
+    title: String(state.title || ''),
+    total: sourceTotal,
+    nextOffset: nextOffset,
+    liked: !!state.liked
+  };
+}
+function normalizeRestoredPlaybackHydration(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  var provider = String(raw.provider || '').trim();
+  var sourceId = String(raw.sourceId || '').trim();
+  if (!provider || !sourceId) return null;
+  var nextOffset = Math.max(0, Math.floor(Number(raw.nextOffset) || 0));
+  var total = Math.max(0, Math.floor(Number(raw.total) || 0));
+  if (nextOffset <= 0) return null;
+  if (total > 0 && nextOffset >= total) return null;
+  return {
+    provider: provider,
+    sourceId: sourceId,
+    playlistId: String(raw.playlistId || ''),
+    title: String(raw.title || ''),
+    total: total,
+    nextOffset: nextOffset,
+    liked: !!raw.liked
+  };
+}
+function resumePlaybackQueueHydration(hydration, queueLength) {
+  if (!hydration) return false;
+  try {
+    if (typeof queueHydrationState === 'undefined' || typeof schedulePlaylistQueueHydration !== 'function') return false;
+    if (queueHydrationState && queueHydrationState.timer) clearTimeout(queueHydrationState.timer);
+    var token = (Number(queueHydrationState && queueHydrationState.token) || 0) + 1;
+    queueHydrationState = {
+      token: token,
+      active: true,
+      loading: false,
+      provider: hydration.provider,
+      playlistId: hydration.playlistId || hydration.sourceId,
+      sourceId: hydration.sourceId,
+      title: hydration.title || '',
+      total: Math.max(Number(hydration.total) || 0, Number(queueLength) || 0),
+      nextOffset: Math.max(0, Number(hydration.nextOffset) || 0),
+      hasMore: true,
+      loaded: Math.max(0, Number(queueLength) || 0),
+      error: '',
+      promise: null,
+      timer: 0,
+      queueRef: playQueue,
+      liked: !!hydration.liked,
+      warmPagesRemaining: 0,
+      pausedForBuffer: false
+    };
+    setTimeout(function () {
+      if (typeof schedulePlaylistQueueHydration !== 'function') return;
+      if (queueHydrationState && queueHydrationState.queueRef === playQueue && queueHydrationState.active && !queueHydrationState.error) {
+        schedulePlaylistQueueHydration(400, 'restore-resume');
+      }
+    }, 600);
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
 function saveLastPlaybackSnapshot(force, reason) {
   var now = Date.now();
   if (!force && now - lastPlaybackSnapshotSavedAt < 2500) return;
@@ -45,7 +122,8 @@ function saveLastPlaybackSnapshot(force, reason) {
   var durationSec = getPlaybackDurationSeconds();
   var currentSec = getPlaybackCurrentSeconds();
   if (durationSec > 0 && currentSec > durationSec) currentSec = durationSec;
-  var queue = Array.isArray(playQueue) ? playQueue.slice(0, 120).map(playbackRestoreSongSnapshot).filter(function (item) { return item && (item.id || item.mid || item.localKey || item.name); }) : [];
+  var queue = Array.isArray(playQueue) ? playQueue.slice(0, LAST_PLAYBACK_SNAPSHOT_QUEUE_LIMIT).map(playbackRestoreSongSnapshot).filter(function (item) { return item && (item.id || item.mid || item.localKey || item.name); }) : [];
+  var hydration = Array.isArray(playQueue) ? playbackQueueHydrationSnapshot(playQueue.length) : null;
   var payload = {
     version: 1,
     savedAt: now,
@@ -55,7 +133,8 @@ function saveLastPlaybackSnapshot(force, reason) {
     duration: Math.max(0, Number(durationSec) || playbackDurationFromSong(song) || 0),
     playing: !!(audio && !audio.paused && !audio.ended),
     current: playbackRestoreSongSnapshot(song),
-    queue: queue
+    queue: queue,
+    hydration: hydration
   };
   try {
     localStorage.setItem(LAST_PLAYBACK_STORE_KEY, JSON.stringify(payload));
@@ -87,18 +166,23 @@ function restoreLastPlaybackSnapshot() {
   } else {
     var queue = Array.isArray(snapshot.queue) ? snapshot.queue.map(function (song) { return hydrateCustomCover(Object.assign({}, song)); }).filter(function (song) { return song && (song.id || song.mid || song.name); }) : [];
     if (!queue.length) queue = [current];
-    var idx = Math.max(0, Math.min(queue.length - 1, Number(snapshot.currentIdx) || 0));
+    var restoredHydration = normalizeRestoredPlaybackHydration(snapshot.hydration);
+    var savedIdx = Math.max(0, Number(snapshot.currentIdx) || 0);
+    var idx = Math.max(0, Math.min(queue.length - 1, savedIdx));
+    var hydrationAligned = !!restoredHydration;
     if (!queue[idx] || queueItemKey(queue[idx]) !== queueItemKey(current)) {
       var found = -1;
       for (var i = 0; i < queue.length; i++) {
         if (queueItemKey(queue[i]) === queueItemKey(current)) { found = i; break; }
       }
       if (found >= 0) idx = found;
-      else { queue.unshift(current); idx = 0; }
+      else if (restoredHydration && savedIdx >= queue.length) { queue.push(current); idx = queue.length - 1; }
+      else { queue.unshift(current); idx = 0; hydrationAligned = false; }
     }
     playQueue = queue;
     currentIdx = idx;
     currentLocalSong = null;
+    if (restoredHydration && hydrationAligned) resumePlaybackQueueHydration(restoredHydration, queue.length);
   }
   var shownSong = currentCoverSong() || current;
   if (shownSong) {
