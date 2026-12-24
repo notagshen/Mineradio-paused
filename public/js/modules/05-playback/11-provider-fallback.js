@@ -6,6 +6,7 @@ function playbackProviderLabel(song) {
   if (provider === 'kugou') return playbackI18nText('provider_kugou');
   if (provider === 'qishui') return playbackI18nText('provider_qishui');
   if (provider === 'spotify') return 'Spotify';
+  if (provider === 'bilibili') return '哔哩哔哩';
   return playbackI18nText('login_netease', '网易云');
 }
 function playbackLoginProvider(song) {

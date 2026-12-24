@@ -32,6 +32,7 @@ function songDurationLabel(song) {
 }
 function songSourceLabel(song) {
   if (!song) return trackActionText('track_unknown');
+  if (song.provider === 'bilibili' || song.source === 'bilibili' || song.type === 'bilibili' || /^bitrack/i.test(String(song.id || ''))) return '哔哩哔哩';
   if (song.provider === 'spotify' || song.source === 'spotify' || song.type === 'spotify' || song.spotifyId || song.spotifyUri) return 'Spotify';
   if (song.provider === 'qq' || song.source === 'qq' || song.type === 'qq') return trackActionText('login_qq', 'QQ 音乐');
   if (song.provider === 'qishui' || song.source === 'qishui' || song.type === 'qishui') return trackActionText('provider_qishui');
@@ -139,6 +140,7 @@ function albumDetailMissingText(song) {
   var provider = songProviderKey(song);
   if (provider === 'kugou') return trackActionText('track_kugou_album_unavailable');
   if (provider === 'qishui') return trackActionText('track_qishui_album_unavailable');
+  if (provider === 'bilibili') return 'B 站视频曲目暂不支持按专辑打开。';
   return trackActionText('track_missing_album_id');
 }
 function albumCollectionConfig(song) {
@@ -1216,6 +1218,14 @@ function songAccountActionAdapters() {
     collect: false,
     createPlaylist: false,
     readOnly: true
+  },
+  bilibili: {
+    provider: 'bilibili',
+    label: '哔哩哔哩',
+    like: false,
+    collect: false,
+    createPlaylist: false,
+    readOnly: true
   }
   }
 }
@@ -1270,6 +1280,7 @@ function playlistAccountProvider(playlist) {
   return /^(mineradio|netease|qq|kugou|qishui|spotify)$/.test(provider) ? provider : 'netease';
 }
 function songAccountLoginStatus(provider) {
+  if (provider === 'bilibili') return { provider: 'bilibili', loggedIn: false };
   if (provider === 'spotify') return spotifyLoginStatus || {};
   if (provider === 'qishui') return qishuiLoginStatus || {};
   if (provider === 'kugou') return kugouLoginStatus || {};

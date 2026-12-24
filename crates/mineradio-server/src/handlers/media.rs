@@ -134,9 +134,17 @@ pub(super) async fn cover_proxy(state: &AppState, query: &Map<String, Value>) ->
         return res;
     }
 
+    let cover_referer = if cover_url.contains("hdslb.com")
+        || cover_url.contains("bilivideo")
+        || cover_url.contains("bilibili.com")
+    {
+        "https://www.bilibili.com/"
+    } else {
+        "https://music.163.com/"
+    };
     let request = HttpRequest::get()
         .header("User-Agent", DESKTOP_CHROME_UA)
-        .header("Referer", "https://music.163.com/");
+        .header("Referer", cover_referer);
     let Some(client) = state.http.as_deref() else {
         return (StatusCode::BAD_GATEWAY, "").into_response();
     };

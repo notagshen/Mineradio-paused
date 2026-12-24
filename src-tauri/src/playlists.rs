@@ -41,18 +41,19 @@ const MAX_INDEX_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_TRACK_BYTES: usize = 48 * 1024;
 
 /// 允许进歌单的 provider；Apple Music 必须在内（见 JS 文件顶部注释）。
-const ALLOWED_PROVIDERS: [&str; 7] = [
+const ALLOWED_PROVIDERS: [&str; 8] = [
     "netease",
     "qq",
     "kugou",
     "qishui",
+    "bilibili",
     "local",
     "spotify",
     "applemusic",
 ];
 
 /// 单曲落盘时保留的字段白名单；与 JS 的 `TRACK_FIELDS` 逐项对应。
-const TRACK_FIELDS: [&str; 66] = [
+const TRACK_FIELDS: [&str; 70] = [
     "provider",
     "source",
     "type",
@@ -120,6 +121,10 @@ const TRACK_FIELDS: [&str; 66] = [
     "catalogId",
     "appleMusicId",
     "storefront",
+    "bvid",
+    "cid",
+    "artistId",
+    "playCount",
 ];
 
 fn pick_truthy(track: &Value, keys: &[&str]) -> Value {
@@ -165,6 +170,11 @@ fn normalize_provider(track: &Value) -> String {
     if source == "qishui" {
         return "qishui".to_string();
     }
+    if source == "bilibili"
+        || js_string(track.get("id").unwrap_or(&Value::Null)).starts_with("bitrack")
+    {
+        return "bilibili".to_string();
+    }
     "netease".to_string()
 }
 
@@ -184,6 +194,7 @@ pub fn track_identity(track: &Value) -> String {
         "qq" => pick_truthy(track, &["mid", "songmid", "id"]),
         "kugou" => pick_truthy(track, &["hash", "fileHash", "audioHash", "id"]),
         "qishui" => pick_truthy(track, &["id", "providerSongId", "trackId", "track_id"]),
+        "bilibili" => pick_truthy(track, &["bvid", "id"]),
         "spotify" => pick_truthy(track, &["spotifyId", "providerSongId", "id"]),
         "applemusic" => pick_truthy(track, &["catalogId", "appleMusicId", "id"]),
         _ => pick_truthy(track, &["id"]),

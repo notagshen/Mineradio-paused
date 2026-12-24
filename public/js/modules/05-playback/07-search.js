@@ -232,6 +232,7 @@ function updateSearchModeTabs() {
   var qqBtn = document.getElementById('search-mode-qq');
   var kugouBtn = document.getElementById('search-mode-kugou');
   var qishuiBtn = document.getElementById('search-mode-qishui');
+  var bilibiliBtn = document.getElementById('search-mode-bilibili');
   var podcastBtn = document.getElementById('search-mode-podcast');
   if (songBtn) {
     songBtn.classList.toggle('active', searchMode === 'song');
@@ -253,6 +254,10 @@ function updateSearchModeTabs() {
     qishuiBtn.classList.toggle('active', searchMode === 'qishui');
     qishuiBtn.setAttribute('aria-selected', searchMode === 'qishui' ? 'true' : 'false');
   }
+  if (bilibiliBtn) {
+    bilibiliBtn.classList.toggle('active', searchMode === 'bilibili');
+    bilibiliBtn.setAttribute('aria-selected', searchMode === 'bilibili' ? 'true' : 'false');
+  }
   if (podcastBtn) {
     podcastBtn.classList.toggle('active', searchMode === 'podcast');
     podcastBtn.setAttribute('aria-selected', searchMode === 'podcast' ? 'true' : 'false');
@@ -260,7 +265,7 @@ function updateSearchModeTabs() {
   if ($input) {
     $input.placeholder = searchMode === 'podcast'
       ? searchPanelText('search_podcast_radio')
-      : (searchMode === 'kugou' ? searchPanelText('search_kugou_music') : (searchMode === 'qq' ? searchPanelText('search_qq') : (searchMode === 'netease' ? searchPanelText('search_netease') : searchPanelText('search_placeholder', '搜索歌曲、歌手...'))));
+      : (searchMode === 'kugou' ? searchPanelText('search_kugou_music') : (searchMode === 'qq' ? searchPanelText('search_qq') : (searchMode === 'netease' ? searchPanelText('search_netease') : (searchMode === 'bilibili' ? '搜索 B 站视频...' : searchPanelText('search_placeholder', '搜索歌曲、歌手...')))));
   }
   if ($input && searchMode === 'qishui') $input.placeholder = searchPanelText('search_qishui_match');
   // 分文件注入时 updateSearchPillGlassDisplacementMap 还在 05-playback/15，此刻可能尚未加载。
@@ -277,7 +282,7 @@ function setSearchMode(mode) {
   // No standalone SP tab: Spotify search is Premium-gated, so a per-platform tab only shows
   // an empty page. Spotify results still merge into the "All" tab when the provider registry
   // exposes mainSearch for it.
-  mode = (mode === 'podcast' || mode === 'netease' || mode === 'qq' || mode === 'kugou' || mode === 'qishui') ? mode : 'song';
+  mode = (mode === 'podcast' || mode === 'netease' || mode === 'qq' || mode === 'kugou' || mode === 'qishui' || mode === 'bilibili') ? mode : 'song';
   markSearchTabsTouched();
   if (searchMode === mode) {
     // 再点一次当前页签 = 重新搜一遍。搜索偶尔会卡在"没反应"的状态，用户的第一反应
@@ -527,6 +532,7 @@ document.addEventListener('click', function (e) {
 updateSearchModeTabs();
 
 function songProviderKey(song) {
+  if (song && (song.provider === 'bilibili' || song.source === 'bilibili' || song.type === 'bilibili' || /^bitrack/i.test(String(song.id || '')))) return 'bilibili';
   if (song && (song.provider === 'applemusic' || song.provider === 'appleMusic' || song.source === 'applemusic' || song.source === 'appleMusic' || song.type === 'applemusic' || song.appleMusicId || song.catalogId && song.playbackMode === 'external')) return 'applemusic';
   if (song && (song.provider === 'spotify' || song.source === 'spotify' || song.type === 'spotify' || song.spotifyId || song.spotifyUri)) return 'spotify';
   if (song && (song.provider === 'qq' || song.source === 'qq' || song.type === 'qq')) return 'qq';
@@ -537,8 +543,8 @@ function songProviderKey(song) {
 function songSourceTagHtml(song, opts) {
   opts = opts || {};
   var rawKey = song && (song.resolvedPlaybackProvider || song.playbackProvider || song.audioProvider || song.providerResolved || '');
-  var key = /^(netease|qq|kugou|qishui|spotify|applemusic)$/.test(String(rawKey || '')) ? String(rawKey) : songProviderKey(song);
-  var label = key === 'qq' ? 'QQ' : (key === 'kugou' ? 'KG' : (key === 'qishui' ? 'QS' : (key === 'spotify' ? 'SP' : (key === 'applemusic' ? 'AM' : 'NE'))));
+  var key = /^(netease|qq|kugou|qishui|bilibili|spotify|applemusic)$/.test(String(rawKey || '')) ? String(rawKey) : songProviderKey(song);
+  var label = key === 'qq' ? 'QQ' : (key === 'kugou' ? 'KG' : (key === 'qishui' ? 'QS' : (key === 'bilibili' ? 'B站' : (key === 'spotify' ? 'SP' : (key === 'applemusic' ? 'AM' : 'NE')))));
   if (opts.switcher) {
     return '<button type="button" class="tag-source ' + key + searchPanelText('search_switcher_chip_html') + label + '</button>';
   }

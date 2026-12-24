@@ -147,7 +147,7 @@ var AUDIO_INPUT_BRIDGE_STORE_KEY = 'mineradio-audio-input-bridge-v1';
 var PROVIDER_VIP_AUDIT_STORE_KEY = 'mineradio-provider-vip-audit-v1';
 var QQ_PLAYBACK_VIP_EVIDENCE_STORE_KEY = 'mineradio-qq-playback-vip-evidence-v1';
 var LOGIN_COOKIE_EXPORT_STORE_KEY = 'mineradio-login-cookie-export-v1';
-var PLAYBACK_QUALITY_DEFAULTS = { netease: 'hires', qq: 'lossless', kugou: 'lossless', qishui: 'standard', spotify: 'standard', applemusic: 'standard' };
+var PLAYBACK_QUALITY_DEFAULTS = { netease: 'hires', qq: 'lossless', kugou: 'lossless', qishui: 'standard', bilibili: 'hires', spotify: 'standard', applemusic: 'standard' };
 function playbackQualityOptionTable() {
   return {
   netease: [
@@ -180,6 +180,11 @@ function playbackQualityOptionTable() {
   ],
   spotify: [
     { key: 'standard', title: coreStoresText('quality_spotify_match'), sub: coreStoresText('quality_spotify_sub') }
+  ],
+  bilibili: [
+    { key: 'hires', title: 'B站最高码率', sub: '默认 / 自动选最高码率音轨' },
+    { key: 'exhigh', title: 'B站标准', sub: '中等码率 AAC' },
+    { key: 'standard', title: 'B站省流', sub: '最低码率 AAC' }
   ]
   }
 }

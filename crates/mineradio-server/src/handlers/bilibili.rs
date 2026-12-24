@@ -154,7 +154,9 @@ fn parse_duration_seconds(value: Option<&Value>) -> i64 {
 
 fn value_as_i64(value: &Value) -> Option<i64> {
     match value {
-        Value::Number(number) => number.as_i64().or_else(|| number.as_f64().map(|v| v as i64)),
+        Value::Number(number) => number
+            .as_i64()
+            .or_else(|| number.as_f64().map(|v| v as i64)),
         Value::String(text) => text.trim().parse::<i64>().ok(),
         _ => None,
     }
@@ -253,26 +255,37 @@ pub(super) async fn bilibili_search(state: &AppState, query: &Map<String, Value>
         if bvid.is_empty() {
             continue;
         }
-        let author = clean_text(object.get("author").and_then(Value::as_str).unwrap_or_default());
+        let author = clean_text(
+            object
+                .get("author")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        );
         let author = if author.is_empty() {
             "哔哩哔哩".to_string()
         } else {
             author
         };
-        let raw_title = clean_text(object.get("title").and_then(Value::as_str).unwrap_or_default());
+        let raw_title = clean_text(
+            object
+                .get("title")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        );
         let name = if raw_title.is_empty() {
             format!("BV{bvid}")
         } else {
             raw_title
         };
         let artist_id = object.get("mid").map(value_as_text).unwrap_or_default();
-        let cover =
-            normalize_cover(object.get("pic").and_then(Value::as_str).unwrap_or_default());
+        let cover = normalize_cover(
+            object
+                .get("pic")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        );
         let duration = parse_duration_seconds(object.get("duration")) * 1000;
-        let play_count = object
-            .get("play")
-            .and_then(value_as_f64)
-            .unwrap_or(0.0);
+        let play_count = object.get("play").and_then(value_as_f64).unwrap_or(0.0);
         songs.push(json!({
             "provider": "bilibili",
             "source": "bilibili",
@@ -376,7 +389,10 @@ pub(super) async fn bilibili_song_url(state: &AppState, query: &Map<String, Valu
         .as_ref()
         .map(|value| {
             value.get("code").and_then(value_as_i64) == Some(0)
-                && value.get("data").map(|data| !data.is_null()).unwrap_or(false)
+                && value
+                    .get("data")
+                    .map(|data| !data.is_null())
+                    .unwrap_or(false)
         })
         .unwrap_or(false);
     if !primary_ok {
@@ -410,10 +426,7 @@ pub(super) async fn bilibili_song_url(state: &AppState, query: &Map<String, Valu
                         .or_else(|| audio.get("base_url"))
                         .and_then(Value::as_str)
                         .filter(|url| !url.is_empty())?;
-                    let bandwidth = audio
-                        .get("bandwidth")
-                        .and_then(value_as_f64)
-                        .unwrap_or(0.0);
+                    let bandwidth = audio.get("bandwidth").and_then(value_as_f64).unwrap_or(0.0);
                     let mime = audio
                         .get("mimeType")
                         .or_else(|| audio.get("mime_type"))
@@ -530,3 +543,4 @@ pub(super) async fn bilibili_lyric() -> Response {
         StatusCode::OK,
     )
 }
+

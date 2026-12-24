@@ -106,6 +106,11 @@ function playbackQualityLabel(value, provider) {
   value = normalizePlaybackQualityForProvider(value, provider);
   if (provider === 'spotify') return playbackOutputText('quality_spotify_match');
   if (provider === 'qishui') return playbackOutputText('out_qishui_quality');
+  if (provider === 'bilibili') {
+    if (value === 'standard') return 'B站省流';
+    if (value === 'exhigh') return 'B站标准';
+    return 'B站最高码率';
+  }
   // AM 没有客户端可选档位（音质由 Apple 账号/设备决定），别复用网易云的档位文案。
   if (provider === 'applemusic') return playbackOutputText('quality_apple_music_auto', '由 Apple Music 决定');
   if (provider === 'qq') {
@@ -135,6 +140,7 @@ function playbackQualityShortLabel(value, provider) {
   if (provider === 'spotify') return 'SP';
   if (provider === 'applemusic') return 'AM';
   if (provider === 'qishui') return 'QS';
+  if (provider === 'bilibili') return 'B站';
   if (provider === 'qq') {
     if (value === 'hires') return 'QQ Hires';
     if (value === 'lossless') return 'QQ SQ';
@@ -244,7 +250,7 @@ function updatePlaybackQualityUi() {
   var canUseSvip = provider === 'netease' && hasProviderSvip('netease', loginStatus);
   var displayQuality = provider === 'netease' && effectiveQuality === 'jymaster' && !canUseSvip ? 'hires' : effectiveQuality;
   if (label) label.textContent = playbackQualityShortLabel(displayQuality, provider);
-  var qualityProviderTitle = provider === 'spotify' ? playbackOutputText('out_spotify_match_prefix') : (provider === 'qishui' ? playbackOutputText('out_qishui_quality_prefix') : (provider === 'qq' ? playbackOutputText('out_qq_quality_prefix') : (provider === 'kugou' ? playbackOutputText('out_kugou_quality_prefix') : playbackOutputText('out_netease_quality_prefix'))));
+  var qualityProviderTitle = provider === 'spotify' ? playbackOutputText('out_spotify_match_prefix') : (provider === 'qishui' ? playbackOutputText('out_qishui_quality_prefix') : (provider === 'bilibili' ? 'B站音质: ' : (provider === 'qq' ? playbackOutputText('out_qq_quality_prefix') : (provider === 'kugou' ? playbackOutputText('out_kugou_quality_prefix') : playbackOutputText('out_netease_quality_prefix')))));
   if (btn) btn.title = qualityProviderTitle + playbackQualityLabel(displayQuality, provider) +
     (provider === 'netease' && currentQuality === 'jymaster' && !canUseSvip
       ? ' ' + playbackOutputText('svip_required', '· 超清母带需网易云 SVIP') : '');
@@ -299,7 +305,7 @@ function canReloadCurrentTrackForQuality() {
   if (!audio || !audio.src || audio.paused || audio.ended) return false;
   var song = playQueue[currentIdx];
   if (!song || song.type === 'local' || song.source === 'local') return false;
-  return songProviderKey(song) === 'netease' || songProviderKey(song) === 'qq' || songProviderKey(song) === 'kugou';
+  return songProviderKey(song) === 'netease' || songProviderKey(song) === 'qq' || songProviderKey(song) === 'kugou' || songProviderKey(song) === 'bilibili';
 }
 function applyPlaybackQualityToCurrentTrack(nextQuality, provider) {
   var song = currentIdx >= 0 && currentIdx < playQueue.length ? playQueue[currentIdx] : null;

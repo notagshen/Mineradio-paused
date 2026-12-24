@@ -678,6 +678,9 @@ async function resolveAlbumGaplessPlaybackData(song) {
   if (playbackProvider === 'qishui') {
     return apiJson('/api/qishui/song/url?id=' + encodeURIComponent(song.id || song.providerSongId || '') + qqPlaybackEvidenceQuery(song) + qualityParam, { timeoutMs: 15000 });
   }
+  if (playbackProvider === 'bilibili') {
+    return apiJson('/api/bilibili/song/url?bvid=' + encodeURIComponent(song.bvid || song.id || '') + '&cid=' + encodeURIComponent(song.cid || '') + qualityParam, { timeoutMs: 15000 });
+  }
   if (playbackProvider === 'spotify') {
     return apiJson('/api/spotify/song/url?id=' + encodeURIComponent(song.id || song.providerSongId || song.spotifyId || '') +
       '&spotifyId=' + encodeURIComponent(song.spotifyId || '') +
@@ -1289,6 +1292,7 @@ async function playQueueAt(idx, opts) {
       var isKugouPlayback = playbackProvider === 'kugou';
       var isQishuiPlayback = playbackProvider === 'qishui';
       var isSpotifyPlayback = playbackProvider === 'spotify';
+      var isBilibiliPlayback = playbackProvider === 'bilibili';
       var requestedQuality = normalizePlaybackQualityForProvider(opts.qualityOverride || getProviderPlaybackQuality(playbackProvider), playbackProvider);
       if (playbackProvider === 'netease' && requestedQuality === 'jymaster' && !hasProviderSvip('netease', loginStatus)) requestedQuality = 'hires';
       var runtimeQualityCap = playbackQualityCapValue(song, playbackProvider);
@@ -1327,6 +1331,8 @@ async function playQueueAt(idx, opts) {
             qualityParam, { timeoutMs: 20000 });
         } else if (isQishuiPlayback) {
           data = await apiJson('/api/qishui/song/url?id=' + encodeURIComponent(song.id || song.providerSongId || '') + qqPlaybackEvidenceQuery(song) + qualityParam, { timeoutMs: 15000 });
+        } else if (isBilibiliPlayback) {
+          data = await apiJson('/api/bilibili/song/url?bvid=' + encodeURIComponent(song.bvid || song.id || '') + '&cid=' + encodeURIComponent(song.cid || '') + qualityParam, { timeoutMs: 15000 });
         } else if (isSpotifyPlayback) {
           // 远程接管时给一段等长静音当播放时钟：audio 的一切事件照常，
           // 换源/跳歌链路根本不会被触发（下面还有一道显式守卫）。

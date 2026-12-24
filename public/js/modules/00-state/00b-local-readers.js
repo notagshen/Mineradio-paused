@@ -233,6 +233,7 @@ function normalizePlaybackProvider(provider) {
   if (provider === 'qq') return 'qq';
   if (provider === 'kugou') return 'kugou';
   if (provider === 'qishui') return 'qishui';
+  if (provider === 'bilibili') return 'bilibili';
   if (provider === 'spotify') return 'spotify';
   // 🔴 AM 不属于"拿 URL 播放"的一族，但它有自己的平台名。漏了这一行，AM 歌曲会被当成网易云：
   // 去刷新网易云播放地址、弹网易云登录、把 AM 当作"当前源"参与换源（2026-11-22 全平台清点时发现）。
@@ -256,6 +257,7 @@ function readPlaybackQualityPreference() {
     qq: PLAYBACK_QUALITY_DEFAULTS.qq,
     kugou: PLAYBACK_QUALITY_DEFAULTS.kugou,
     qishui: PLAYBACK_QUALITY_DEFAULTS.qishui,
+    bilibili: PLAYBACK_QUALITY_DEFAULTS.bilibili,
     spotify: PLAYBACK_QUALITY_DEFAULTS.spotify
   };
   try {
@@ -268,6 +270,7 @@ function readPlaybackQualityPreference() {
         qq: normalizePlaybackQualityForProvider(legacy, 'qq'),
         kugou: normalizePlaybackQualityForProvider(legacy, 'kugou'),
         qishui: normalizePlaybackQualityForProvider(fallback.qishui, 'qishui'),
+        bilibili: normalizePlaybackQualityForProvider(fallback.bilibili, 'bilibili'),
         spotify: normalizePlaybackQualityForProvider(fallback.spotify, 'spotify')
       };
     }
@@ -278,6 +281,7 @@ function readPlaybackQualityPreference() {
       qq: normalizePlaybackQualityForProvider(parsed.qq || fallback.qq, 'qq'),
       kugou: normalizePlaybackQualityForProvider(parsed.kugou || fallback.kugou || 'lossless', 'kugou'),
       qishui: normalizePlaybackQualityForProvider(parsed.qishui || fallback.qishui || 'standard', 'qishui'),
+      bilibili: normalizePlaybackQualityForProvider(parsed.bilibili || fallback.bilibili || 'hires', 'bilibili'),
       spotify: normalizePlaybackQualityForProvider(parsed.spotify || fallback.spotify || 'standard', 'spotify')
     };
   } catch (e) {
