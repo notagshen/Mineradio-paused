@@ -74,7 +74,7 @@ pub const LOGIN_EASTER_EGG_GATE_VERSION: &str = "world-peace-v1";
 /// 指向门文件的环境变量名。**未设置时门恒放行**。
 pub const LOGIN_EASTER_EGG_GATE_ENV: &str = "MINERADIO_LOGIN_EASTER_EGG_GATE_FILE";
 
-/// 127 条路由，按路径字节序排好（[`find_api_route`] 用二分）。
+/// 130 条路由，按路径字节序排好（[`find_api_route`] 用二分）。
 ///
 /// 125 条 `/api/*` + `/` + `/favicon.ico`。
 ///
@@ -97,6 +97,9 @@ pub const API_ROUTES: &[ApiRoute] = &[
     ApiRoute { path: "/api/audio", guard: None, guard_body: "" },
     ApiRoute { path: "/api/beatmap/cache", guard: None, guard_body: "" },
     ApiRoute { path: "/api/beatmap/cache/status", guard: None, guard_body: "" },
+    ApiRoute { path: "/api/bilibili/lyric", guard: None, guard_body: "" },
+    ApiRoute { path: "/api/bilibili/search", guard: None, guard_body: "" },
+    ApiRoute { path: "/api/bilibili/song/url", guard: None, guard_body: "" },
     ApiRoute { path: "/api/cover", guard: None, guard_body: "" },
     ApiRoute { path: "/api/cuefield/feedback", guard: None, guard_body: "" },
     ApiRoute { path: "/api/cuefield/transition", guard: Some("POST"), guard_body: r#"{"ok":false,"error":"METHOD_NOT_ALLOWED"}"# },
@@ -268,7 +271,7 @@ mod tests {
         for pair in API_ROUTES.windows(2) {
             assert!(pair[0].path < pair[1].path, "表未排序：{}", pair[1].path);
         }
-        assert_eq!(API_ROUTES.len(), 127);
+        assert_eq!(API_ROUTES.len(), 130);
     }
 
     #[test]

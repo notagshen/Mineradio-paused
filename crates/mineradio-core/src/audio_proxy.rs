@@ -51,12 +51,17 @@ fn path_of(raw: &str) -> String {
 /// （`Referer` 可能被后两档覆盖，但位置不变 —— 前端不关心，可 `http-parity` 会在意）。
 pub fn audio_proxy_headers(audio_url: &str, range: &str, user_agent: &str) -> Value {
     let mut referer = DEFAULT_AUDIO_REFERER;
+    let mut bilibili_origin = false;
     if let Some(host) = host_of(audio_url) {
         if host.contains("qq.com") || host.contains("qpic.cn") {
             referer = "https://y.qq.com/";
         }
         if host.contains("qishui.com") || host.contains("byteimg.com") || host.contains("douyin") {
             referer = "https://www.qishui.com/";
+        }
+        if host.contains("bilivideo") || host.contains("hdslb.com") || host.contains("bilibili.com") {
+            referer = "https://www.bilibili.com/";
+            bilibili_origin = true;
         }
         // 酷狗这档最后判，会覆盖前两档。
         let kugou = kugou_audio_referer(audio_url);
@@ -72,6 +77,12 @@ pub fn audio_proxy_headers(audio_url: &str, range: &str, user_agent: &str) -> Va
     out.insert("Referer".to_string(), Value::String(referer.to_string()));
     if !range.is_empty() {
         out.insert("Range".to_string(), Value::String(range.to_string()));
+    }
+    if bilibili_origin {
+        out.insert(
+            "Origin".to_string(),
+            Value::String("https://www.bilibili.com/".to_string()),
+        );
     }
     Value::Object(out)
 }

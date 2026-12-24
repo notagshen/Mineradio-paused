@@ -6,6 +6,7 @@ use self::apple::{
     apple_music_lyric, apple_music_playlist_counts, apple_music_playlist_tracks,
     apple_music_playlists, apple_music_request, apple_music_search,
 };
+use self::bilibili::{bilibili_lyric, bilibili_search, bilibili_song_url};
 use self::beatmap::{
     beatmap_cache, beatmap_cache_status, cuefield_feedback, cuefield_transition, podcast_dj_beatmap,
 };
@@ -63,6 +64,7 @@ use url::form_urlencoded;
 
 mod apple;
 mod beatmap;
+mod bilibili;
 mod common;
 mod kugou;
 mod media;

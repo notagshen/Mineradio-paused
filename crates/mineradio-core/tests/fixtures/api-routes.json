@@ -1,7 +1,7 @@
 {
   "source": "server/server.js",
   "handlerAnchor": "const server = http.createServer(",
-  "routeCount": 127,
+  "routeCount": 130,
   "guardCount": 14,
   "gateVersionDefault": "world-peace-v1",
   "gateFileEnv": "MINERADIO_LOGIN_EASTER_EGG_GATE_FILE",
@@ -106,6 +106,24 @@
     },
     {
       "path": "/api/beatmap/cache/status",
+      "guard": null,
+      "guardStatus": null,
+      "guardBody": null
+    },
+    {
+      "path": "/api/bilibili/lyric",
+      "guard": null,
+      "guardStatus": null,
+      "guardBody": null
+    },
+    {
+      "path": "/api/bilibili/search",
+      "guard": null,
+      "guardStatus": null,
+      "guardBody": null
+    },
+    {
+      "path": "/api/bilibili/song/url",
       "guard": null,
       "guardStatus": null,
       "guardBody": null
