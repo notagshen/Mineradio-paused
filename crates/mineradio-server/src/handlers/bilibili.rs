@@ -20,6 +20,9 @@ const BILI_SEARCH_REFERER: &str = "https://search.bilibili.com/";
 const BILI_REFERER: &str = "https://www.bilibili.com/";
 const BILI_TIMEOUT_MS: u64 = 9_000;
 
+/// 一条 dash 音轨：流地址、码率、MIME、编码。
+type BiliAudioStream = (String, f64, String, String);
+
 async fn fetch_bili_json(
     client: &HttpClient,
     url: &str,
@@ -413,7 +416,7 @@ pub(super) async fn bilibili_song_url(state: &AppState, query: &Map<String, Valu
         return bili_error(message);
     }
     let play_data = play_data.unwrap_or(&Value::Null);
-    let mut streams: Vec<(String, f64, String, String)> = play_data
+    let mut streams: Vec<BiliAudioStream> = play_data
         .get("dash")
         .and_then(|dash| dash.get("audio"))
         .and_then(Value::as_array)
@@ -444,7 +447,7 @@ pub(super) async fn bilibili_song_url(state: &AppState, query: &Map<String, Valu
         })
         .unwrap_or_default();
     streams.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
-    let picked: Option<(&(String, f64, String, String), &str)> = if streams.is_empty() {
+    let picked: Option<(&BiliAudioStream, &str)> = if streams.is_empty() {
         None
     } else if quality == "standard" || quality == "low" || quality == "std" {
         streams.last().map(|stream| (stream, "standard"))
