@@ -1104,7 +1104,6 @@ async fn commit_submission(journal: &Mutex<ListenJournal>, key: &str, result: &V
     let _ = persist_value(&file, &value);
 }
 
-
 #[cfg(test)]
 mod tests {
     use serde_json::json;
