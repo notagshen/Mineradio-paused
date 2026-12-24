@@ -1,9 +1,20 @@
 # Mineradio（维护延续版 / Maintained Fork）
 
-> 本仓库是 [XxHuberrr/Mineradio](https://github.com/XxHuberrr/Mineradio) 的**维护延续版本**。
-> 上游原作者已宣布项目长期停更（最后正式版 2.2.0），本仓库在沿用其界面与交互的前提下持续修缺陷、补平台接口。
+> **本仓库 fork 自 [ShaoZhige/Mineradio-paused](https://github.com/ShaoZhige/Mineradio-paused) 的 `Tauri` 分支（4.3.0）**，其上游为 [XxHuberrr/Mineradio](https://github.com/XxHuberrr/Mineradio)。上游原作者已宣布项目长期停更（最后正式版 2.2.0）；ShaoZhige 维护版在沿用其界面与交互的前提下持续修缺陷、补平台接口，并在 4.0.0 起改为 **Tauri 2 + Rust** 实现（Rust 本地服务 + 系统 WebView2，前端零构建）。
+
+## 本仓库相对上游的改动
+
+以下为本仓库相对上游 [ShaoZhige/Mineradio-paused](https://github.com/ShaoZhige/Mineradio-paused) 4.3.0（`Tauri` 分支）的功能变动，除此之外与上游一致：
+
+| 改动 | 说明 |
+| --- | --- |
+| **B 站（哔哩哔哩）音源** | 新增 `bilibili` 平台。Rust 后端新增 `/api/bilibili/search`、`/api/bilibili/song/url`、`/api/bilibili/lyric` 三个接口：可按关键词搜索 B 站视频，可用 BV 号 / `cid` 解析视频的 DASH 音频流（默认选最高码率音轨）；音频代理与封面代理会为 B 站 CDN 自动补齐 `Referer` / `Origin`。前端已接入 B 站曲目的播放、来源标签、音质档位（B站最高码率 / B站标准 / B站省流）与封面，内置歌单库允许保存 `bilibili` 曲目（保留 `bvid` / `cid` 等字段）。 |
+| **内置歌单上限 5000 → 10000 首** | 单个内置歌单的曲目数上限由 5000 提升到 10000（`src-tauri/src/playlists.rs`）。 |
+| **重启后恢复完整队列（流式续传）** | 从大歌单「流式分页载入」的播放队列，重启后不再只恢复前 120 首：快照额外记录歌单来源、总曲数与已载入偏移，恢复时从断点起在后台继续分批拉满，并保持原来的播放位置与当前曲目（`public/js/modules/05-playback/09-queue-snapshot-autoplay.js`）。 |
+
+> 另有一些为通过新版 Rust 工具链检查的整理（`clippy` 的 `unnecessary_box_pin` / `items_after_test_module` 修正、`rustfmt` 格式化，以及新增路由后的测试夹具同步），不改变运行行为。
 >
-> 当前版本 **4.3.0**。4.0.0 起为 **Tauri 2 + Rust** 实现（Rust 本地服务 + 系统 WebView2，前端零构建）。Electron 时代的源码归档在 `Electron` 分支，tag `v3.3.0-electron-final`。
+> 下方「下载」「功能」等章节沿用上游 README；上游 Release 的安装包不含以上改动。本仓库的当前版本同样是 **4.3.0**，Electron 时代的源码归档在 `Electron` 分支，tag `v3.3.0-electron-final`。
 
 **许可证**：整体 **GPL-3.0**；其中「流光」「商籁」两个歌词样式模块源自 **AGPL-3.0** 的 [Folia](https://github.com/chthollyphile/folia-major)，按 GPL-3.0 第 13 条组合分发，详见[版权与授权](#版权与授权)。
 
@@ -201,9 +212,10 @@ npm run js:test        :: 前端小守卫用例
 
 ## 与上游的关系
 
-- **上游**：[XxHuberrr/Mineradio](https://github.com/XxHuberrr/Mineradio)，由 XxHuberrr 主要设计与打造，当前长期停更。
-- **本仓库**：上游的维护版本，保留上游功能与视觉，整合社区 PR 与改进；4.0.0 起为 Tauri 2 + Rust 重写，使用体验与此前一致。
-- **分支关系**：本仓库从上游 2.2.0 分叉后独立演进，与上游当前代码不保证可直接合并；Electron 版源码见 `Electron` 分支（tag `v3.3.0-electron-final`）。
+- **直接上游**：[ShaoZhige/Mineradio-paused](https://github.com/ShaoZhige/Mineradio-paused)（`Tauri` 分支 4.3.0）；本仓库相对它的改动见文首「[本仓库相对上游的改动](#本仓库相对上游的改动)」。
+- **原上游**：[XxHuberrr/Mineradio](https://github.com/XxHuberrr/Mineradio)，由 XxHuberrr 主要设计与打造，当前长期停更。
+- **上游维护版**：ShaoZhige/Mineradio-paused 保留上游功能与视觉，整合社区 PR 与改进；4.0.0 起为 Tauri 2 + Rust 重写，使用体验与此前一致。
+- **分支关系**：本仓库的 `Tauri` 分支直接基于 ShaoZhige 的 `Tauri` 分支；`main` / `legacy-electron-2.2.0` 保留早先基于 Electron 2.2.0 的版本（B 站音源、10000 首上限、去掉登录彩蛋门禁、队列快照流式恢复），与 Tauri 线不通用。Electron 版历史源码见上游 `Electron` 分支（tag `v3.3.0-electron-final`）。
 
 ## 第三方平台说明
 
