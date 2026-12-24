@@ -59,9 +59,7 @@ pub fn audio_proxy_headers(audio_url: &str, range: &str, user_agent: &str) -> Va
         if host.contains("qishui.com") || host.contains("byteimg.com") || host.contains("douyin") {
             referer = "https://www.qishui.com/";
         }
-        if host.contains("bilivideo")
-            || host.contains("hdslb.com")
-            || host.contains("bilibili.com")
+        if host.contains("bilivideo") || host.contains("hdslb.com") || host.contains("bilibili.com")
         {
             referer = "https://www.bilibili.com/";
             bilibili_origin = true;

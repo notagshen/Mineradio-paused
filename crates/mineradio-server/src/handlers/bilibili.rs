@@ -543,4 +543,3 @@ pub(super) async fn bilibili_lyric() -> Response {
         StatusCode::OK,
     )
 }
-
